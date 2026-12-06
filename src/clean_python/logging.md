@@ -1,3 +1,8 @@
+# Miscellaneous
+- Serializing Python data into binary code is called "pickling!"
+    - Python "pickles" on one machine and "unpickles" on other machine
+
+
 # Notes from Logging Basic Tutorial
 https://docs.python.org/3/howto/logging.html#logging-basic-tutorial
 
@@ -262,3 +267,45 @@ if logger.isEnabledFor(logging.DEBUG):
 And in extreme cases where `isEnabledFor(...)` is expensive because of the
 deeply-nested logging configuration of the program, then you can instead cache
 the result of `isEnabledFor()` to a local variable and check that var instead.
+
+
+# Logging Cookbook
+These are example "recipes" of how to configure Logging:
+https://docs.python.org/3/howto/logging-cookbook.html#logging-cookbook
+
+Highlights:
+- Using root and child loggers within an app
+
+- Capturing logs across multiple threads
+
+- Using multiple handlers and formatters
+
+- Logging to multiple destinations
+
+- Filtering a handler so it only shows logs BETWEEN specific log levels
+    - In other words, output "warning" alone, without "error" or "critical"
+
+- Setting up a **logging configuration server!**
+    - A separate application can dictate current logging configuration
+
+- Preventing log calls from blocking the thread by using `QueueHandler`
+    - `QueueListener` is counterpart to `QueueHandler`
+    - `QueueListener` has its own internal thread
+    - Efficient because one "listener" can run thread for ALL handlers
+    - "It might be best, if any async code is used in an application,
+       to use the above approach for logging, so that any blocking
+       code runs only in the QueueListener thread."
+    - Version 3.14: `QueueListener` can start and stop with `with` statement
+        - `with QueueListener(que, handler) as listener:`
+
+- Sending and receiving logging events across a network
+    - Uses `SocketHandler` for sending
+    - Gives example of Gunicorn server that receives logs
+
+- **`LoggerAdapter`** class
+    - This allows you to include contextual information in logging event
+    - All context is wrapped in "extra" keyword argument as a dict
+    - `Filter` can also inject contextual information into log?
+
+- Left off on "use of `contextvars`
+https://docs.python.org/3/howto/logging-cookbook.html#use-of-contextvars
