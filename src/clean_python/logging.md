@@ -146,3 +146,60 @@ The following `Logger` methods create log messages:
         - This is so logger can be in a wrapper and still point to correct frame
 
 
+## Handlers
+Loggers can have **multiple** handlers! An example setup might be:
+- All log messages always go into a log file
+- Error and higher messages also go to the standard out stream
+- Critical messages also go to an email address!
+
+
+Here's a list of some "useful handlers":
+https://docs.python.org/3/howto/logging.html#useful-handlers
+Note that the `Handler` class is a Base class.
+Only child classes of it should be instantiated.
+
+
+Handlers has the two configuration methods:
+- `setLevel()` specifies lowest-severity message to handle
+- `setFormatter()` selects a Formatter object for this handler to use
+- `addFilter()` and `removeFilter()` attaches/detaches filter objects
+
+**If no handler is set in hierarchy, it will use `lastResort` handler!**
+
+
+If you specifically don't want a handler, you can pass in `NullHandler`.
+For example, this code...
+```
+logging.getLogger('foo').addHandler(logging.NullHandler())
+```
+...will result in `foo` and all child `foo.x` loggers outputting to null handler
+It is advised that "library devs" set a `NullHandler` in their library
+so that "application devs" can be in control of which Handler to use.
+
+
+## Formatters
+The `Formatter` class has three constructor args:
+- `fmt` = how you want the message formatted
+- `datefmt` = how you want dates formatted
+- `style` = how you want "substitution" to work. There's 3 choices:
+    - `%` = default and does `%(<dictionary key>)s`. See keys here:
+            https://docs.python.org/3/library/logging.html#logrecord-attributes
+    - `{`= use more modern str.format. Learn more:
+           https://docs.python.org/3/builtins/stdtypes.html#str.format
+    - `$` = use `string.Template.substitute()`. Learn more:
+            https://docs.python.org/3/library/string.html#string.Template.substitute
+
+
+You can change `Formatter.converter` attribute to control how time is formatted
+
+
+## Logging Configuration
+You can configure Logging configuration via:
+- Application code called directly
+- A "config" file read using `fileConfig()` function
+- A "dict" object read using `dictConfig()` function
+
+
+Since you can populate Python dictionaries very easily that means you can:
+- Store your config in `JSON`, populate `dict`, and use `dictConfig()`
+- Store your config in `YML`, populate `dict`, and use `dictConfig()`
