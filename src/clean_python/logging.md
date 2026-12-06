@@ -1,0 +1,148 @@
+# Notes from Logging Basic Tutorial
+https://docs.python.org/3/howto/logging.html#logging-basic-tutorial
+
+## Intro
+Python has a built in logger.
+It also has a "warnings.warn()" feature.
+`warnings.warn()` is "alert user that there's something they should fix"
+`logger.warn()` is "log issue because there's nothing the user can do to fix this"
+
+## Root vs Logger
+Logging directly to `logging` module like `logging.warning('test')` looks like:
+```
+WARNING:root:test
+```
+
+Logging to a `logger` like:
+```
+logger = logging.getLogger('some name')
+logger.warning('test')
+```
+Looks like:
+```
+WARNING:some name:test
+```
+
+## Basic Config
+```
+import logging
+logger = logging.getLogger(__name__)
+logging.basicConfig(filename='example.log', encoding='utf-8', level=logging.DEBUG)
+```
+- `getLogger(__name__)` will name the logger after current file's name
+- `basicConfig(..)` will append all logs to that file by default
+
+To overwrite contents of log file instead of append to it:
+- `basicConfig(filemode='w')`
+
+## String Formatting
+The logger pre-dates f"string"! So you format strings like:
+`logging.warning('%s before you %s', 'Look', 'leap!')`
+
+It supports fstrings but tutorial doesn't use them to support legacy programs
+
+Change the root format like:
+`logging.basicConfig(format='%(levelname)s:%(message)s')`
+
+Here's everything that can appear in format strings:
+https://docs.python.org/3/library/logging.html#logrecord-attributes
+
+To display datetime, use `%(asctime)s`. For example:
+```
+logging.basicConfig(format='%(asctime)s %(message)s')
+logging.warning('test')
+```
+Will log:
+`2026-12-06 04:38:34,412 test'`
+
+Use `datefmt` to customize the date output like:
+```
+logging.basicConfig(
+    format='%(asctime)s %(message)s',
+    datefmt='%m/%d/%Y %I:%M:%S %p'
+)
+```
+
+
+
+
+
+# Advanced Logging Tutorial
+https://docs.python.org/3/howto/logging.html#advanced-logging-tutorial
+
+
+## Pytest and Root Configuration
+A basicConfig at a parent level will override all child basicConfigs.
+To force a child's basicConfig, pass in `force=True`
+Pytest would not trigger my logging until I set `force=True`
+
+
+## Logging Components
+- "Loggers" exposes the interface that code directly uses
+- "Handlers" send the log records to appropriate destinations
+- "Filters" finetune which log records to output
+- "Formatters" specify layout of log records in final output
+- Log event info is passed around as a `LogRecord` instance
+
+
+## Logger Name
+Logger "name" should include namespace hierarchy. For example:
+- "scan" is parent namespace
+- "scan.text" is child namespace
+- "scan.pdf" is child namespace
+
+However doing `getLogger(__name__)` will name it
+- "__main__" if it's the main entrypoint called
+- the namespace hierarchy if it's not the main entrypoint. Example:
+```
+WARNING:counter_os.hello:This is a warning
+```
+
+`getLogger()` has Logger manager return Logger instance.
+Calling getLogger() in multiple places with the same name returns same instance.
+
+
+## Logging Handlers
+Python has handlers that enable sending log messages to:
+- sys.stderr stream (this is the default handler if none provided!)
+- Files
+- HTTP GET/POST locations
+- Email via SMTP
+- Generic sockets
+- Queues
+- OS-specific logging mechanisms like `syslog` or Windows NT event log
+
+You can also create your own log destination class.
+
+
+## Logging Flow
+There's a neat diagram of the "logging flow" here:
+https://docs.python.org/3/howto/logging.html#logging-flow
+
+
+## Loggers
+Loggers have three jobs. They:
+- Expose ability to "log messages" to application code
+- Filter "log messages" based on current severity
+- Pass "log messages" to all interested log handlers
+
+
+The most common logger configuration methods are:
+- `Logger.setLevel()` which sets lowest-severity message to include
+    - If no level is set, it will inherit from parent
+    - Root logger has default of "WARNING" 
+- `Logger.addHandler()` and `Logger.removeHandler()`
+- `Logger.addFilter()` and `Logger.remoteFilter()`
+
+
+The following `Logger` methods create log messages:
+- `debug()`, `info()`, `warning()`, `error()`, `critical()`
+- `exception()` is similar to `error()` but dumps stack trace
+    - **call this method only from an exception handler!**
+- All of these support kwarg and position args. For example:
+    - `stack_info=True` will include stack dump in log file
+    - `exc_info=True` will include exception info (if there is one)
+    - `stacklevel=1` controls which call frame is recorded as origin
+        - This is so logger can be in a wrapper and still point to correct frame
+
+
