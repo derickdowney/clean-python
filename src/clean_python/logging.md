@@ -23,6 +23,13 @@ Looks like:
 WARNING:some name:test
 ```
 
+
+## Objects to Strings
+Although all of this shows passes in a "string" directly,
+you can also pass in an arbitrary object into a logger,
+and it will call that object's `__str__` method.
+
+
 ## Basic Config
 ```
 import logging
@@ -193,6 +200,11 @@ The `Formatter` class has three constructor args:
 You can change `Formatter.converter` attribute to control how time is formatted
 
 
+There's also a `BufferingFormatter` which allow you to "batch format" messages:
+- `formatHeader()` will add header before the batch
+- `formatFooter()` will add footer below the batch
+
+
 ## Logging Configuration
 You can configure Logging configuration via:
 - Application code called directly
@@ -203,3 +215,50 @@ You can configure Logging configuration via:
 Since you can populate Python dictionaries very easily that means you can:
 - Store your config in `JSON`, populate `dict`, and use `dictConfig()`
 - Store your config in `YML`, populate `dict`, and use `dictConfig()`
+
+
+## Logging Levels
+These are the numeric values associated with standard logging levels:
+- CRITICAL: 50
+- ERROR: 40
+- WARNING: 30
+- INFO: 20
+- DEBUG: 10
+- NOTSET: 0
+
+
+You can create custom "log levels" between these values.
+(Otherwise setting to one of these values will overwrite it.)
+However custom log levels are discouraged, ESPECIALLY for library devs!
+
+
+To filter by severity:
+- A `Logger` compares its number against incoming message's number
+- A `Handler` compares its number against incoming `LogRecord` number
+
+
+## Filter Objects
+If you need more logging filter customization than log level,
+you can use a `logging.Filter` object. Learn more here:
+https://docs.python.org/3/library/logging.html#logging.Filter
+
+
+## Exceptions Raised During Logging
+`logging` is designed to "swallow exceptions" during production.
+(Although `SystemExit` and `KeyboardInterrupt` are never swallowed.)
+
+Handlers check `logging.raiseExceptions` boolean to determine `traceback` print.
+
+
+## Avoiding Expensive Compute
+If you want to avoid an expensive function call that your logger is going to
+filter away anyways, then you can instead do `logger.isEnabledFor(...)` first.
+```
+if logger.isEnabledFor(logging.DEBUG):
+    logger.debug('Message with %s, %s', expensive_func1(), expensive_func2())
+```
+
+
+And in extreme cases where `isEnabledFor(...)` is expensive because of the
+deeply-nested logging configuration of the program, then you can instead cache
+the result of `isEnabledFor()` to a local variable and check that var instead.
