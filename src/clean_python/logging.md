@@ -34,6 +34,10 @@ Although all of this shows passes in a "string" directly,
 you can also pass in an arbitrary object into a logger,
 and it will call that object's `__str__` method.
 
+You can also create a "format string" or "template" helper that
+has no runtime overhead and results in similar logging abilities.
+LEARN MORE HERE: https://docs.python.org/3/howto/logging-cookbook.html#using-custom-message-objects
+
 
 ## Basic Config
 ```
@@ -307,5 +311,112 @@ Highlights:
     - All context is wrapped in "extra" keyword argument as a dict
     - `Filter` can also inject contextual information into log?
 
-- Left off on "use of `contextvars`
-https://docs.python.org/3/howto/logging-cookbook.html#use-of-contextvars
+- `ContextVar()` class lets you create info local to each thread
+
+- Add a `Filter` to a `Handler` that totally replaces the `LogRecord`!
+    - Just reiterating that `Filter` can also modify `LogRecord`
+
+- To have multiple processes log to a single .log file...
+    - Option 1:
+        - Send log records to a `SocketHandler`
+        - Have a separate process read from the socket and log to file
+        - https://docs.python.org/3/howto/logging-cookbook.html#running-a-logging-socket-listener-in-production
+    - Option 2:
+        - Each thread `multiprocessing.Lock` the file before writing
+    - Option 3:
+        - Use `Queue` and `QueueHandler`
+        - In example:
+            - `main()` starts "listener" process
+            - starts ten "worker" processes
+            - does `w.join()` for all workers
+                - This means "block main process until all threads done"
+                - Returns "None" when join() is done
+            - does `listener.join()`
+                - "block main process until listener processes entire queue"
+    - Option 4:
+        - Using `concurrent.futures.ProcessPoolExecutor`
+
+- Using `RotatingFileHandler` to create new file when old hits certain size
+    - Latest log file has no suffix
+    - Then suffix .1 to .5+ is newest to oldest
+    - Use `rotator` and `namer` to customize rotation process such as:
+        - Use a different suffix
+        - Auto-zip up each log after rotating to a new one
+
+- Creating helper class to auto create `str.format()` or `string.Template`
+
+- Customize `LogRecord` via `setLogRecordFactory` and `getLogRecordFactory`
+    - However, changing this may cause run-time overhead
+    - `Filter` should be first choice, but this is another option
+
+- Create subclasses of `QueueHandler`, such as a `ZeroMQSocketHandler`
+    - Extend off `QueueHandler` and override `def enqueue`
+    - Also extend off `QueueListener` and create `ZeroMQSocketListener`
+
+- Example of "dictionary-based configuration" taken from Django:
+    - https://docs.python.org/3/howto/logging-cookbook.html#running-a-logging-socket-listener-in-production
+
+- Using different configs for different multi-processes
+
+- Inserting a Byte Order Mark into `SysLogHandler` to be RFC 5424 compliant
+
+- Custom "json encoding of log info" so it is machine parseable
+
+- Customizing handlers/filters with `dictConfig()`
+    - You can pass a handler factory function into a Python dictionary config
+    - This means you can do pre-work BEFORE creating the actual handler
+      such as running the `chown` change ownership function on log file
+    - `dictConfig` accepts:
+        - actual function passed into dictionary:
+            '()': owned_file_handler,
+        - external object reference to function's location:
+            '()': 'ext://project.util.owned_file_handler',
+                module is named "project.util" in this situation
+            Learn more: https://docs.python.org/3/library/logging.config.html#logging-config-dict-externalobj
+    - You can configure `Filter` classes with `dictConfig()` too
+
+- Customized exception formatting
+
+- "Speaking logging messages" using text-to-speech (TTS) functionality
+
+- Buffering logging messages and outputting them conditionally
+    - Accrue logs into a `logging.handlers.MemoryHandler` then
+      "flush" the buffered events after it reaches a certain capacity
+
+- Sending logging messages to email, with buffering
+    - Subclass the `BufferingHandler` and override the `flush` function
+
+- Override `Formatter.converter` to use UTC time instead of local time
+
+- Customizing logging **from within a `with` block!!!**
+    - Create a `class LoggingContext:`
+    - Call it with `with LoggingContext(logger, level=logging.DEBUG):`
+
+- "A CLI Application starter template"
+
+- "A Qt GUI for logging"
+
+- "Logging to syslog with RFC5424 support"
+    - 2009 proposal describing "syslog protocol... to convey event notififcation messages"
+    - Python's native `SysLogHandler` works with old version of syslog
+    - You will need to update `SysLogHandler` to 2009 protocol, if you want it
+
+- Treat a logger like an output stream
+    - 3rd-party API can "write" to a Logger
+    - The logger can simulate being a "file writer" even though it's not
+- How to uniformly handle newlines in logging output
+
+- List of patterns to avoid
+    - Opening the same log file multiple times
+        - Logging output can be jumbled together
+        - An attempt to delete the file may silently fail
+    - Using loggers as attributes or passing them as parameters
+        - No need to since there's the `getLogger()`
+          which communicates to the runtime's "logger manager"
+    - Library devs adding Handlers to their code
+        - All libraries should just use a `NullHandler` instance
+        - All handlers, formatters, and filters are app dev responsibility
+    - Creating a lot of loggers
+        - Loggers are singletons and never freed during script execution
+        - Creating loggers per module is fine. But don't overdo it.
+
