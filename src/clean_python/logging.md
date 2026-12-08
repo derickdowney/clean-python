@@ -90,7 +90,8 @@ https://docs.python.org/3/howto/logging.html#advanced-logging-tutorial
 ## Pytest and Root Configuration
 A basicConfig at a parent level will override all child basicConfigs.
 To force a child's basicConfig, pass in `force=True`
-Pytest would not trigger my logging until I set `force=True`
+Pytest would not trigger my logging until I set `force=True` because Pytest
+silences logs by default (I think...). See about `caplog` at bottom of this doc.
 
 
 ## Logging Components
@@ -420,3 +421,177 @@ Highlights:
         - Loggers are singletons and never freed during script execution
         - Creating loggers per module is fine. But don't overdo it.
 
+
+
+
+
+# Pytest and `caplog` Fixture
+Pass a `caplog` parameter into a pytest test_ function:
+https://docs.pytest.org/en/stable/how-to/logging.html#caplog-fixture
+
+Note that `caplog` only captures Warning and above by default,
+so you must do `caplog.set_level(logging.DEBUG)` if you want DEBUG and above.
+
+Here's an example of the type of info available from `caplog` and `LogRecord`.
+Imagine I have this logger capturing info and some context:
+```
+logger.info(
+    "Create info log",
+    extra={"context": {"title": "someTitle", "project_id": "someProject"}},
+)
+```
+
+Then when I run this test:
+```
+def test_CounterDecrementUseCase_execute_log_success_result(caplog):
+    caplog.set_level(logging.DEBUG)
+    ... execute function with logger in it ...
+    print(f"{caplog.messages=}\n")
+    print(f"{caplog.text=}\n")
+    print(f"{caplog.records=}\n")
+    print(f"{caplog.record_tuples=}\n")
+    print(f"{caplog.handler=}\n")
+
+```
+
+The print statements above output:
+```
+caplog.messages=['Create info log']
+
+caplog.text='INFO     counter_os.application.use_cases.counter_decrement_use_case:counter_decrement_use_case.py:19 Create info log\n'
+
+caplog.records=[<LogRecord: counter_os.application.use_cases.counter_decrement_use_case, 20, /Users/derick/projects/counter-os/src/counter_os/application/use_cases/counter_decrement_use_case.py, 19, "Create info log">]
+
+caplog.record_tuples=[('counter_os.application.use_cases.counter_decrement_use_case', 20, 'Create info log')]
+
+caplog.handler=<LogCaptureHandler (DEBUG)>
+
+```
+
+
+## LogRecord 'extra' attributes and `__dict__`
+
+### __dict__ Special Method
+Python objects generally have a `__dict__` special method.
+If you print the `__dict__`, it will print all attributes on the class.
+Example:
+```
+class Person:
+    def __init__(self, name):
+        self.name = name
+
+person = Person("Derick")
+print(person.__dict__)       # prints out: {'name': 'Derick'}
+```
+
+Adding any new entry to `__dict__` effectively adds an attribute to Python object:
+```
+person.__dict__["age"] = 36
+print(person.age)            # prints out: 36
+print(person.__dict__)       # prints out: {'name': 'Derick', 'age': 36}
+```
+
+
+### "extra" attributes on LogRecord
+Python's `makeRecord` function automatically loops through all entries in the
+`extra` argument, and appends them to the `__dict__` like this:
+```
+if extra is not None:
+    for key in extra:
+        if (key in ["message", "asctime"]) or (key in rv.__dict__):
+            raise KeyError("Attempt to overwrite %r in LogRecord" % key)
+        record_value.__dict__[key] = extra[key]
+return record_value
+```
+
+Therefore when you log a record like this:
+```
+logger.info(
+    "Create info log",
+    extra={"context": {"title": "someTitle", "project_id": "someProject"}},
+)
+```
+
+You can then just access the extra information as standard attributes like:
+```
+print(f"{l.context=}")
+print(f"{l.context["title"]=}")
+print(f"{l.context["project_id"]=}")
+```
+Which prints out:
+```
+l.context={'title': 'someTitle', 'project_id': 'someProject'}
+l.context["title"]='someTitle'
+l.context["project_id"]='someProject'
+```
+
+Note how "extra" arg included **all of the `context` as a single dictionary.**
+This is why you need to do `l.context["title"]` instead of `l.context.title`.
+I imagine you would need to do recursive __dict__ adding in makeRecord to
+make the `title` accessible as an attribute in the `context` attribute.
+
+
+
+## LogRecord other standard attributes
+Here's more attributes you can grab from `LogRecord` instances:
+https://docs.python.org/3/library/logging.html#logrecord-attributes
+(Some listed on this doc don't work; I did a "go to defintion" on `LogRecord`)
+
+
+Print statements:
+```
+        print(f"{l=}")
+        print(type(l))
+        print(f"{l.name=}")
+        print(f"{l.msg=}")
+        print(f"{l.args=} {type(l.args)=}")
+        print(f"{l.levelname=}")
+        print(f"{l.levelno=}")
+        print(f"{l.pathname=}")
+        print(f"{l.filename=}")
+        print(f"{l.module=}")
+        print(f"{l.exc_info=}")
+        print(f"{l.exc_text=}")
+        print(f"{l.stack_info=}")
+        print(f"{l.lineno=}")
+        print(f"{l.funcName=}")
+        print(f"{l.created=}")
+        print(f"{l.msecs=}")
+        print(f"{l.relativeCreated=}")
+        print(f"{l.thread=}")
+        print(f"{l.threadName=}")
+        print(f"{l.processName=}")
+        print(f"{l.process=}")
+        print(f"{l.taskName=}")
+```
+
+
+Outputs:
+```
+l=<LogRecord: counter_os.application.use_cases.counter_decrement_use_case, 20, /Users/deri
+ck/projects/counter-os/src/counter_os/application/use_cases/counter_decrement_use_case.py,
+ 19, "Create info log">
+<class 'logging.LogRecord'>
+l.name='counter_os.application.use_cases.counter_decrement_use_case'
+l.msg='Create info log'
+l.args=() type(l.args)=<class 'tuple'>
+l.levelname='INFO'
+l.levelno=20
+l.pathname='/Users/derick/projects/counter-os/src/counter_os/application/use_cases/counter
+_decrement_use_case.py'
+l.filename='counter_decrement_use_case.py'
+l.module='counter_decrement_use_case'
+l.exc_info=None
+l.exc_text=None
+l.stack_info=None
+l.lineno=19
+l.funcName='execute'
+l.created=1796731011.037268
+l.msecs=37.0
+l.relativeCreated=122.128
+l.thread=8633717504
+l.threadName='MainThread'
+l.processName='MainProcess'
+l.process=70247
+l.taskName=None
+```
